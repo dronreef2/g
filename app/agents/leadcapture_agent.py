@@ -6,6 +6,7 @@ Data: 17 de Novembro de 2025
 Implementação prática do primeiro agente para demonstração.
 """
 
+
 import google.generativeai as genai
 from google.cloud import bigquery
 from datetime import datetime
@@ -13,6 +14,8 @@ import json
 import os
 from typing import Dict, Optional
 from dataclasses import dataclass
+
+from config.settings import GEMINI_API_KEY
 
 @dataclass
 class LeadQualification:
@@ -32,7 +35,7 @@ class LeadCaptureAgent:
     
     def __init__(self, 
                  project_id: str = "natproptech-rn",
-                 gemini_api_key: str = "AIzaSyC9qLjzZFMkXa5-821NrYu1Y4LPw8wIbfI"):
+                 gemini_api_key: str = GEMINI_API_KEY):
         
         # Configurar Gemini
         genai.configure(api_key=gemini_api_key)
@@ -242,6 +245,7 @@ class LeadCaptureAgent:
             "status": "active"
         }
 
+
 # 🔧 FUNÇÃO PARA TESTE RÁPIDO
 async def test_agent():
     """Função para testar o agente com dados de exemplo"""
@@ -289,11 +293,20 @@ async def test_agent():
 # 🚀 EXECUÇÃO DIRETA
 if __name__ == "__main__":
     import asyncio
-    
+    import sys
+    import os
+
+    # Add the project root to the Python path
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    sys.path.insert(0, project_root)
+
+    from app.agents.leadcapture_agent import test_agent
+
     # Executar teste
     asyncio.run(test_agent())
     
     print("\n🎯 Para usar em produção:")
+    print("from app.agents.leadcapture_agent import LeadCaptureAgent")
     print("agent = LeadCaptureAgent()")
     print("result = await agent.process_lead(")
     print("    name='Nome do Cliente',")

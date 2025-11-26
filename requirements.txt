@@ -3,16 +3,13 @@
 # Data: 17 de Novembro de 2025
 
 # Google Cloud AI
-google-generativeai>=0.3.0
-google-generativeai>=0.3.0
-google-ai-generativelanguage>=0.3.0
-google-ai-generative-ai>=0.3.0
+google-genai>=1.2.0
 google-auth>=2.22.0
 google-auth-oauthlib>=1.0.0
 google-auth-httplib2>=0.1.1
 
 # BigQuery
-bigquery-frames>=0.10.0
+google-cloud-bigquery>=3.12.0
 
 # Web Framework
 fastapi>=0.100.0
@@ -31,3 +28,6 @@ httpx>=0.24.0
 # Development
 streamlit>=1.25.0
 plotly>=5.15.0
+
+# Google Cloud Firestore
+google-cloud-firestore>=2.11.0

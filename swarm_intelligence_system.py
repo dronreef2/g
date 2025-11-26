@@ -26,9 +26,30 @@ from collections import defaultdict, deque
 import networkx as nx
 from concurrent.futures import ThreadPoolExecutor
 
+from google.cloud import firestore
+
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Helper para serialização de dados complexos para Firestore/JSON
+class CustomJsonEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            return float(obj)
+        if isinstance(obj, (datetime,)):
+            return obj.isoformat()
+        return super(CustomJsonEncoder, self).default(obj)
+
+def to_firestore_compatible(data):
+    """Converte um dicionário para ser compatível com o Firestore, serializando objetos complexos."""
+    if not isinstance(data, dict):
+        return data
+    return json.loads(json.dumps(data, cls=CustomJsonEncoder))
 
 class AgentRole(Enum):
     ORCHESTRATOR = "orchestrator"
@@ -95,8 +116,11 @@ class MiniMaxSwarmIntelligence:
         
         # Task Management
         self.task_queue = asyncio.Queue(maxsize=1000)
-        self.processed_tasks = {}
         self.task_dependencies = defaultdict(list)
+        
+        # Firestore Initialization
+        self.db = firestore.Client()
+        self.tasks_collection = self.db.collection("swarm_tasks")
         
         # Learning System
         self.knowledge_network = {}
@@ -133,7 +157,7 @@ class MiniMaxSwarmIntelligence:
             "system_efficiency": 0.0
         }
         
-        logger.info("🌟 Swarm Intelligence System inicializado")
+        logger.info("🌟 Swarm Intelligence System inicializado com Firestore")
     
     async def bootstrap_swarm(self):
         """Inicializa o swarm com agentes especializados"""
@@ -443,23 +467,27 @@ class MiniMaxSwarmIntelligence:
             execution_time = (datetime.now() - start_time).total_seconds()
             await self._record_performance(agent, task, result, execution_time)
             
-            # Salvar resultado
-            self.processed_tasks[task.task_id] = {
-                "result": result,
+            # Salvar resultado no Firestore
+            task_data = {
+                "result": to_firestore_compatible(result),
                 "agent_id": dna.agent_id,
                 "execution_time": execution_time,
-                "timestamp": datetime.now().isoformat()
+                "timestamp": datetime.now().isoformat(),
+                "status": "completed"
             }
+            self.tasks_collection.document(task.task_id).set(task_data)
             
-            logger.info(f"✅ Tarefa {task.task_id} executada por {dna.agent_id}")
+            logger.info(f"✅ Tarefa {task.task_id} executada por {dna.agent_id} e salva no Firestore")
             
         except Exception as e:
             logger.error(f"❌ Erro executando tarefa {task.task_id}: {e}")
-            self.processed_tasks[task.task_id] = {
+            error_data = {
                 "error": str(e),
                 "agent_id": dna.agent_id,
-                "timestamp": datetime.now().isoformat()
+                "timestamp": datetime.now().isoformat(),
+                "status": "failed"
             }
+            self.tasks_collection.document(task.task_id).set(error_data)
         
         finally:
             agent["status"] = "active"
@@ -484,7 +512,7 @@ class MiniMaxSwarmIntelligence:
         Seu DNA: {dna.agent_id}
         Role: {dna.role.value}
         Capacidades: {', '.join(dna.capabilities)}
-        Especializações: {dna.specialization_score}
+        Especializações: {json.dumps(dna.specialization_score)}
         
         Capacidades mais relevantes para esta tarefa:
         {', '.join(relevant_capabilities)}
@@ -914,7 +942,7 @@ class MiniMaxSwarmIntelligence:
         Analise a performance do agente {dna.agent_id} e determine adaptações necessárias:
         
         Performance histórica: {list(agent['performance_history'])[-10:] if agent['performance_history'] else 'Insuficiente'}
-        DNA atual: {dna.specialization_score}
+        DNA atual: {json.dumps(dna.specialization_score)}
         Conhecimento recente: {list(agent['knowledge_updates'])[-5:] if agent['knowledge_updates'] else 'Insuficiente'}
         
         Adaptações possíveis:
@@ -956,7 +984,7 @@ class MiniMaxSwarmIntelligence:
     async def submit_swarm_task(self, task_type: str, payload: Dict, complexity: TaskComplexity = TaskComplexity.MODERATE) -> str:
         """Submete uma tarefa ao swarm"""
         
-        task_id = f"swarm_{task_type}_{int(datetime.now().timestamp())}_{len(self.processed_tasks)}"
+        task_id = f"swarm_{task_type}_{uuid.uuid4()}"
         
         task = SwarmTask(
             task_id=task_id,
@@ -970,15 +998,26 @@ class MiniMaxSwarmIntelligence:
             output_aggregation="consensus"
         )
         
-        self.processed_tasks[task_id] = {"status": "pending", "timestamp": task.created_at.isoformat()}
+        initial_task_data = {
+            "status": "pending",
+            "timestamp": task.created_at.isoformat(),
+            "task_type": task_type,
+            "payload": to_firestore_compatible(payload)
+        }
+        self.tasks_collection.document(task_id).set(initial_task_data)
         await self.task_queue.put(task)
         
-        logger.info(f"📋 Tarefa submetida ao swarm: {task_id}")
+        logger.info(f"📋 Tarefa submetida ao swarm e salva no Firestore: {task_id}")
         return task_id
     
     async def get_swarm_status(self) -> Dict:
         """Retorna status completo do swarm"""
         
+        # Contar tarefas processadas a partir do Firestore (pode ser custoso, usar com moderação)
+        # Para uma implementação mais performática, usar contadores distribuídos do Firestore.
+        # Aqui, vamos manter a contagem em memória para o status, mas os dados estão persistidos.
+        processed_task_count = self.performance_tracker["total_tasks"]
+
         return {
             "timestamp": datetime.now().isoformat(),
             "swarm_size": len(self.active_agents),
@@ -1002,10 +1041,10 @@ class MiniMaxSwarmIntelligence:
             "network": {
                 "nodes": len(self.swarm_graph.nodes),
                 "edges": len(self.swarm_graph.edges),
-                "density": nx.density(self.swarm_graph)
+                "density": nx.density(self.swarm_graph) if self.swarm_graph.nodes else 0.0
             },
             "tasks": {
-                "processed": len(self.processed_tasks),
+                "processed": processed_task_count,
                 "queue_size": self.task_queue.qsize(),
                 "success_rate": self.performance_tracker["system_efficiency"]
             },

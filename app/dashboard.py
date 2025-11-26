@@ -14,7 +14,14 @@ from datetime import datetime, timedelta
 import json
 import asyncio
 from google.cloud import bigquery
-from leadcapture_agent import LeadCaptureAgent
+import sys
+import os
+
+# Add the project root to the Python path
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, project_root)
+
+from app.agents.leadcapture_agent import LeadCaptureAgent
 
 # Configurar página
 st.set_page_config(
@@ -258,16 +265,16 @@ def main():
             if submitted:
                 with st.spinner("Processando lead..."):
                     try:
-                        # Usar mock para demonstração
+                        agent = LeadCaptureAgent()
+                        result = asyncio.run(agent.process_lead(
+                            name=test_name,
+                            email=test_email,
+                            phone=test_phone,
+                            message=test_message,
+                            source=test_source
+                        ))
                         st.success("✅ Lead processado com sucesso!")
-                        st.json({
-                            "lead_id": f"test-{hash(test_email)}",
-                            "qualification": "hot",
-                            "score": 85,
-                            "budget_range": "B (R$ 300k-600k)",
-                            "urgency": "high",
-                            "preferred_contact": "whatsapp"
-                        })
+                        st.json(result)
                         
                     except Exception as e:
                         st.error(f"❌ Erro: {e}")

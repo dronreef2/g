@@ -6,6 +6,7 @@ Data: 17 de Novembro de 2025
 Sistema de IA Multi-Agente usando MiniMax-M2 API para automação completa do processo imobiliário.
 """
 
+import os
 import asyncio
 import json
 import aiohttp
@@ -62,12 +63,12 @@ class AgentTask:
     deadline: Optional[datetime] = None
     dependencies: List[str] = None
 
-class MiniMaxAgentSystem:
+class MiniMaxSwarmIntelligence:
     """Sistema principal de agentes MiniMax M2"""
     
     def __init__(self):
         # Configurar MiniMax M2 API
-        self.minimax_token = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJHcm91cE5hbWUiOiJHdWlsaGVybWUgRHJvbiIsIlVzZXJOYW1lIjoiR3VpbGhlcm1lIERyb24iLCJBY2NvdW50IjoiIiwiU3ViamVjdElEIjoiMTk4NzU4NTc2MTU0ODk2ODA2NCIsIlBob25lIjoiIiwiR3JvdXBJRCI6IjE5ODc1ODU3NjE1NDA1NzU4ODMiLCJQYWdlTmFtZSI6IiIsIk1haWwiOiJkcm9ucmVlZkBnbWFpbC5jb20iLCJDcmVhdGVUaW1lIjoiMjAyNS0xMS0xMCAwMzoyMTozMSIsIlRva2VuVHlwZSI6MSwiaXNzIjoibWluaW1heCJ9.cgcEW8YZEs6DuV2GVZuoIVIytYYjumO5VhaSPA3B4fwS4cQxz32hZS9LaXnTd77QxnlJ548ahGgiMrHi6fYrt61Mx_9Kwi1TdJlXxhG9YFKaf6tAxDOGXw3UyIRKFuHReadV_N5jgoZ-mBXsVXqxCbcsa51NEaXDs2vMiObI8hFEnjJ19mhNG5Jgae2thaWQ0gBQPJ5AQ8D00gdiqJd9yCPzjhJiSOV-KJLSjHjQuQv63x22Lt5f-t-QkPItQlRhLUsV6lXcTM3cJbKHKcoWI5sqbTCEALVKxz9Jup2uK876ldiynt7xKchaAH0ea5XqYPOCM7K6MbCIlNBK-EuMOA"
+        self.minimax_token = os.environ.get("MINIMAX_TOKEN", "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJHcm91cE5hbWUiOiJHdWlsaGVybWUgRHJvbiIsIlVzZXJOYW1lIjoiR3VpbGhlcm1lIERyb24iLCJBY2NvdW50IjoiIiwiU3ViamVjdElEIjoiMTk4NzU4NTc2MTU0ODk2ODA2NCIsIlBob25lIjoiIiwiR3JvdXBJRCI6IjE5ODc1ODU3NjE1NDA1NzU4ODMiLCJQYWdlTmFtZSI6IiIsIk1haWwiOiJkcm9ucmVlZkBnbWFpbC5jb20iLCJDcmVhdGVUaW1lIjoiMjAyNS0xMS0xMCAwMzoyMTozMSIsIlRva2VuVHlwZSI6MSwiaXNzIjoibWluaW1heCJ9.cgcEW8YZEs6DuV2GVZuoIVIytYYjumO5VhaSPA3B4fwS4cQxz32hZS9LaXnTd77QxnlJ548ahGgiMrHi6fYrt61Mx_9Kwi1TdJlXxhG9YFKaf6tAxDOGXw3UyIRKFuHReadV_N5jgoZ-mBXsVXqxCbcsa51NEaXDs2vMiObI8hFEnjJ19mhNG5Jgae2thaWQ0gBQPJ5AQ8D00gdiqJd9yCPzjhJiSOV-KJLSjHjQuQv63x22Lt5f-t-QkPItQlRhLUsV6lXcTM3cJbKHKcoWI5sqbTCEALVKxz9Jup2uK876ldiynt7xKchaAH0ea5XqYPOCM7K6MbCIlNBK-EuMOA")
         
         # Decodificar token para obter informações
         self.decode_token()
@@ -76,7 +77,7 @@ class MiniMaxAgentSystem:
         self.minimax_api_url = "https://api.minimax.chat/v1/text/chatcompletion_v2"
         
         # Google Cloud setup
-        genai.configure(api_key="AIzaSyC9qLjzZFMkXa5-821NrYu1Y4LPw8wIbfI")
+        genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
         self.gemini_model = genai.GenerativeModel('gemini-2.5-pro')
         self.bq_client = bigquery.Client()
         
@@ -713,92 +714,3 @@ class MiniMaxAgentSystem:
         await asyncio.gather(*self.agent_workers.values(), return_exceptions=True)
         
         print("✅ Sistema de agentes desligado com sucesso")
-
-# 🚀 FUNÇÃO PRINCIPAL PARA TESTE
-async def main():
-    """Função principal para demonstrar o sistema"""
-    
-    print("🚀 INICIANDO SISTEMA MINIAGENTES NATPROPTECH")
-    print("=" * 60)
-    
-    # Inicializar sistema
-    agent_system = MiniMaxAgentSystem()
-    await agent_system.initialize_agents()
-    
-    # Aguardar inicialização
-    await asyncio.sleep(2)
-    
-    print("\n📋 TESTANDO CAPTURA DE LEADS:")
-    # Teste 1: Captura de lead
-    lead_task = {
-        "name": "Maria Silva Santos",
-        "email": "maria.santos@email.com",
-        "phone": "(84) 98765-4321",
-        "message": "Quero comprar um apartamento de 3 quartos em Natal, próxima ao mar, até R$ 450.000. Pretendo me mudar em 6 meses.",
-        "source": "whatsapp",
-        "budget_max": 450000,
-        "preferred_location": "Natal - Zona Sul",
-        "timeline": "6 meses"
-    }
-    
-    await agent_system.submit_task("lead_capture_001", lead_task, TaskPriority.HIGH)
-    
-    print("\n🎯 TESTANDO ESTRATÉGIA DE VENDAS:")
-    # Teste 2: Estratégia de vendas
-    sales_task = {
-        "lead_name": "Maria Silva Santos",
-        "lead_email": "maria.santos@email.com",
-        "property_interest": "Apartamento 3 quartos - Natal",
-        "budget": 450000,
-        "qualification_score": 85,
-        "objections": ["preço", "localização", "financiamento"],
-        "timeline": "6 meses"
-    }
-    
-    await agent_system.submit_task("sales_master_001", sales_task, TaskPriority.MEDIUM)
-    
-    print("\n🏠 TESTANDO MATCHING DE PROPRIEDADES:")
-    # Teste 3: Matching de propriedades
-    property_task = {
-        "name": "Maria Silva Santos",
-        "email": "maria.santos@email.com", 
-        "budget": 450000,
-        "bedrooms": 3,
-        "location_preference": "Natal - Zona Sul",
-        "features": ["vista_mar", "garagem", "varanda"],
-        "timeline": "6 meses"
-    }
-    
-    await agent_system.submit_task("property_match_001", property_task, TaskPriority.MEDIUM)
-    
-    print("\n📊 TESTANDO ANALYTICS:")
-    # Teste 4: Analytics
-    analytics_task = {
-        "type": "performance_analysis",
-        "period": "last_7_days",
-        "metrics": ["conversion_rate", "lead_quality", "sales_velocity"],
-        "focus_area": "optimization"
-    }
-    
-    await agent_system.submit_task("analytics_max_001", analytics_task, TaskPriority.LOW)
-    
-    # Aguardar processamento
-    print("\n⏳ Aguardando processamento dos agentes...")
-    await asyncio.sleep(10)
-    
-    # Verificar status
-    print("\n📊 STATUS DO SISTEMA:")
-    status = await agent_system.get_system_status()
-    print(json.dumps(status, indent=2, ensure_ascii=False))
-    
-    print("\n✅ DEMONSTRAÇÃO CONCLUÍDA!")
-    
-    # Manter sistema rodando por um tempo para demonstração
-    print("\n🔄 Sistema continuará rodando para demonstração...")
-    await asyncio.sleep(30)
-    
-    # Desligar
-    await agent_system.shutdown()
-
-if __name__ == "__main__":
-    asyncio.run(main())
